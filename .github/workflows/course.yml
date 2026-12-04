@@ -1,0 +1,56 @@
+name: Course application and browser check
+on: [push, workflow_dispatch]
+permissions: {contents: read}
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      db:
+        image: postgres:16
+        env: {POSTGRES_DB: products, POSTGRES_HOST_AUTH_METHOD: trust}
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-timeout 3s --health-retries 15
+    env:
+      DB_CONNECTION: pgsql
+      DB_DATABASE: products
+      DB_USERNAME: postgres
+      DATABASE_URL: postgresql://postgres@127.0.0.1:5432/products
+      PORT: '18761'
+      BASE_URL: http://127.0.0.1:18761
+      BLADE_ORIGIN: http://127.0.0.1:18861
+      SHOT_DIR: test-results
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          extensions: pdo_pgsql, mbstring, xml, dom, fileinfo
+          tools: composer:2
+          coverage: none
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Install dependencies and migrate the test database
+        run: |
+          cp .env.example .env
+          composer install --no-dev --no-interaction --prefer-dist --no-progress
+          php artisan key:generate
+          php artisan migrate --force
+          php artisan migrate:status
+          php artisan route:list
+          psql "$DATABASE_URL" -c "INSERT INTO products(created_at,updated_at) VALUES (now(),now())"
+          npm ci --prefix portal
+          npm run build --prefix portal
+          python -m pip install --quiet playwright==1.55.0
+      - name: Exercise the application in Chrome
+        run: |
+          php artisan serve --host=127.0.0.1 --port=18861 > "$RUNNER_TEMP/blade.log" 2>&1 &
+          node portal/server.js > "$RUNNER_TEMP/express.log" 2>&1 &
+          curl -fsS --retry-all-errors --retry 10 --retry-delay 1 "$BASE_URL/api/products" -o /dev/null
+          python portal/tests/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: course-screens
+          path: test-results/*.png
+          if-no-files-found: warn

@@ -1,0 +1,23 @@
+{
+  "name": "activity-6-portal",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.9"
+  },
+  "scripts": {
+    "build": "esbuild frontend/main.jsx --bundle --minify --outfile=../public/course-app.js",
+    "start": "node --env-file-if-exists=../.env server.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "pg": "^8.16.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "http-proxy-middleware": "^3.0.5"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

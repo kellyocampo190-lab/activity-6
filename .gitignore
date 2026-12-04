@@ -10,3 +10,11 @@ Homestead.json
 Homestead.yaml
 npm-debug.log
 yarn-error.log
+
+/portal/node_modules/
+/public/course-app.js
+/public/course-app.css
+/test-results/
+.history/
+.DS_Store
+__pycache__/
